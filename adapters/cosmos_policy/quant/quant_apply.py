@@ -5,7 +5,7 @@ Reads env:
   QUANT_MODE   : weightonly | w8a8 | w4a8 | w4a8_pg | w4a4_svdq | hqq_real  (default weightonly)
   QUANT_WBITS  : bits for weightonly/hqq_real (16 = bf16 reference)
   QUANT_METHOD : rtn_perchannel | rtn_group | hqq   (weightonly only)
-  QUANT_GROUP  : group size (default 128; hqq_real default 64)
+  QUANT_GROUP  : group size (default 128; the HQQ configurations in the paper set 64)
 
 Used by quant/run_eval_quant.py (LIBERO) and quant/run_robocasa_eval_quant.py (RoboCasa).
 The DiT selector is identical across benchmarks (same minimal_v4_dit backbone, 280 linears).

@@ -1,11 +1,12 @@
 """PreDE: Predict Before You Deploy.
 
-Offline prediction of quantization-induced task degradation for world action
-models. The package is policy-agnostic: it takes offline action deviations and
-closed-loop outcome counts and implements the labelling rule, the calibration
-thresholds, the accept/reject/defer decision, scoring, and the statistics used
-in the paper. Testbed-specific measurement and quantization code lives in
-``adapters/``.
+Predicts whether a post-training quantization configuration of a world action
+model degrades closed-loop task success, from its offline action deviation on a
+fixed observation log. The package is policy-agnostic: it takes deviations and
+closed-loop success counts and implements the outcome labels, the calibration
+thresholds, the accept/reject/defer decision, and scoring. The ``prede``
+command exposes the same steps (see ``prede --help``). Model-specific
+quantization, evaluation, and deviation measurement live in ``adapters/``.
 """
 from .labels import ACCEPTABLE, DEGRADED, UNRESOLVED, label, observed_loss, two_proportion_se
 from .calibration import Thresholds, calibrate, consistent_interval

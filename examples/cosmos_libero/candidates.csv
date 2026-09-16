@@ -1,0 +1,6 @@
+# New Cosmos configurations: only the offline deviation is known when the decision is made.
+name,deviation
+RTN W4 pc,0.01940
+HQQ W2 g32,0.04925
+HQQ W2 g64,0.06955
+RTN W2 g64,0.17016

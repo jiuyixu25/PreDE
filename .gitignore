@@ -5,4 +5,4 @@ build/
 dist/
 results/
 .pytest_cache/
-figures/
+examples/**/thresholds.json

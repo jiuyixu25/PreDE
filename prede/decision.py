@@ -1,4 +1,4 @@
-"""Accept / reject / defer decisions and their scoring (Sec. IV-C of the paper)."""
+"""Accept / reject / defer decisions and their scoring (Sec. IV-C, Eq. 6 of the paper)."""
 from __future__ import annotations
 
 from collections import Counter

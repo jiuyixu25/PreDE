@@ -7,8 +7,9 @@ model then applies the env-selected quantization (see quant/quant_apply.py for Q
 QUANT_SKIP_FUTURE=1 additionally forces get_action onto the future-decode-free fast path
 (action-identical; only safe for num_queries_best_of_n=1, i.e. no value-based selection).
 
-Run inside the ROBOCASA venv (.venv-robocasa) with cosmos_env_robocasa.sh sourced:
-    QUANT_MODE=w4a4_svdq .venv-robocasa/bin/python quant/run_robocasa_eval_quant.py \
+Run inside the RoboCasa environment of the upstream repository (the RoboCasa and LIBERO
+dependencies conflict, so it is a separate environment):
+    QUANT_MODE=w4a4_svdq python quant/run_robocasa_eval_quant.py \
         --config cosmos_predict2_2b_480p_robocasa_50_demos_per_task__inference ... (official flags)
 """
 import os

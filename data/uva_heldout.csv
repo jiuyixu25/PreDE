@@ -1,9 +1,0 @@
-config,quantizer,weight_bits,group,deviation,decision_recorded,batch0_successes,batch1_successes,episodes_per_batch,prior_closed_loop_result
-HQQ W8 g64,HQQ,8,64,0.000386,accept,70,69,80,
-HQQ W6 g64,HQQ,6,64,0.00076,accept,76,74,80,
-HQQ W5 g64,HQQ,5,64,0.001519,accept,74,75,80,
-HQQ W4 g32,HQQ,4,32,0.002824,accept,74,71,80,
-HQQ W4 g128,HQQ,4,128,0.004759,accept,76,72,80,
-HQQ W3 g32,HQQ,3,32,0.007492,defer,64,68,80,
-HQQ W3 g128,HQQ,3,128,0.00983,reject,69,61,80,
-HQQ W2 g64,HQQ,2,64,0.055821,reject,3,1,80,"LIBERO-10, 2026-08-27 (5/240)"

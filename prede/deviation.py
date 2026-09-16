@@ -1,4 +1,4 @@
-"""Offline action deviation (Eq. 1 of the paper).
+"""Offline action deviation (Sec. IV-A, Eq. 2 of the paper).
 
 The statistic is the mean absolute component difference between the actions of
 the quantized candidate and the cached actions of the bf16 reference, computed

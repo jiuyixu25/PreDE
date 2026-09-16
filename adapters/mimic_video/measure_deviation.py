@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Offline action deviation (Eq. 1) for mimic-video on real LIBERO observations.
+"""Offline action deviation (Eq. 2 of the paper) for mimic-video on real LIBERO observations.
 
 Phase 1 runs the first episode of the first --n_tasks tasks with the bf16 policy and records the
 exact inputs of every Video2World2ActionPipeline call (the policy boundary inside

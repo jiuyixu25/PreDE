@@ -1,4 +1,4 @@
-"""Calibration thresholds (Sec. III and Eq. 5 of the paper).
+"""Calibration thresholds (Sec. III-D, Eq. 1 of the paper).
 
 Given development configurations with offline deviations and outcome labels,
 the acceptance threshold is the largest deviation among acceptable

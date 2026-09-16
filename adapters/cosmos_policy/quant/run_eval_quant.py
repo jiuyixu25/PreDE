@@ -11,7 +11,7 @@ Bit-width is passed via the QUANT_WBITS env var (16 = no quantization = official
 All other behavior (sampling, seeds, env, success detection) is the official code path.
 
 Usage (see quant/run_eval_quant.sh for the full official flag set):
-    QUANT_WBITS=4 .venv/bin/python quant/run_eval_quant.py --config ... --task_suite_name libero_10 ...
+    QUANT_WBITS=4 python quant/run_eval_quant.py --config ... --task_suite_name libero_10 ...
 """
 import os
 import sys

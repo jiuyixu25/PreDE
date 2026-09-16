@@ -1,4 +1,4 @@
-"""Offline action deviation (Eq. 1) for Cosmos Policy on a fixed LIBERO observation log.
+"""Offline action deviation (Eq. 2 of the paper) for Cosmos Policy on a fixed LIBERO observation log.
 
 The log holds COSMOS_OBS_PER_SUITE observations (default 8) captured from bf16 rollouts in
 each of the four LIBERO suites (32 in total). The bf16 run captures the log and caches the
@@ -26,6 +26,8 @@ REF = os.path.join(REPO, f"quant/results/cosmos_multiobs_ref_s{int(os.environ.ge
 OUT = os.environ.get("COSMOS_DEVIATION_CSV", os.path.join(REPO, "quant/results/cosmos_deviation.csv"))
 SUITES = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]
 N_PER_SUITE = int(os.environ.get("COSMOS_OBS_PER_SUITE", "8"))
+for _d in {os.path.dirname(OBS), os.path.dirname(OUT)}:
+    os.makedirs(_d or ".", exist_ok=True)
 
 MODES = [
     ("w8a8", {}), ("w4a8_pg", {}), ("w4a4_svdq", {}),

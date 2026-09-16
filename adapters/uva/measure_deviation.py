@@ -1,4 +1,4 @@
-"""Offline action deviation (Eq. 1) for UVA on real LIBERO observations.
+"""Offline action deviation (Eq. 2 of the paper) for UVA on real LIBERO observations.
 
 1. Drive LIBERO rollouts with the unquantized policy through UVA's own environment runner,
    recording every predict_action call: the observation dict, the RNG state, and the action.

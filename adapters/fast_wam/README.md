@@ -16,5 +16,5 @@ i.i.d. action noise from `.fastwam_noise`) in the repository root because the
 evaluation panes do not inherit the caller's environment. All linears of the
 DiT (`model.mot`) are quantized with HQQ at group size 64 or with W4A4 layers
 (non-conforming shapes stay bf16); the 11 GB text encoder runs on the CPU with a
-per-prompt embedding cache. The deviations in `data/cross_policy_deviation.csv`
+per-prompt embedding cache. The Fast-WAM deviations reported in the paper
 were measured with `--suite libero_spatial` and the default query count.

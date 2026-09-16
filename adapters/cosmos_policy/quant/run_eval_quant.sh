@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
-# Official LIBERO closed-loop eval with weight-only fake-quant injected into the DiT.
+# Official LIBERO closed-loop evaluation of Cosmos Policy with a quantized DiT.
 #
 # Usage:
 #   quant/run_eval_quant.sh [WBITS] [TASK_SUITE] [NUM_TRIALS_PER_TASK] [SEED]
 # Examples:
-#   quant/run_eval_quant.sh 16 libero_10 1  195   # bf16 smoke (10 episodes)
-#   quant/run_eval_quant.sh  4 libero_10 50 195   # W4, official 50/task (500 episodes)
+#   quant/run_eval_quant.sh 16 libero_10 1  195                               # bf16 smoke (10 episodes)
+#   QUANT_MODE=w4a4_svdq quant/run_eval_quant.sh 4 libero_10 50 195           # W4A4, 50 trials per task
+#   QUANT_MODE=hqq_real QUANT_GROUP=64 quant/run_eval_quant.sh 3 libero_10 50 195
 #
-# WBITS: 16 (=bf16 reference) or 8/4/3 (weight-only, per-channel RTN on the 280 DiT matrices).
-# Everything else is the OFFICIAL eval code path + flags (seed 195, deterministic).
+# QUANT_MODE selects the quantizer (default weightonly = RTN fake quantization, QUANT_METHOD
+# rtn_perchannel or rtn_group); WBITS is the weight bit width (16 = bf16 reference).
+# PYTHON selects the interpreter (default: python on PATH, e.g. .venv/bin/python).
+# Everything else is the official evaluation code path and flags (deterministic).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,7 +30,7 @@ export QUANT_WBITS="$WBITS"
 mkdir -p "$REPO/quant/results/libero_logs"
 NOTE="W${WBITS}_${TASK_SUITE}_seed${SEED}${QUANT_NOTE_SUFFIX:-}"
 
-exec .venv/bin/python quant/run_eval_quant.py \
+exec "${PYTHON:-python}" quant/run_eval_quant.py \
   --config cosmos_predict2_2b_480p_libero__inference_only \
   --ckpt_path nvidia/Cosmos-Policy-LIBERO-Predict2-2B \
   --config_file cosmos_policy/config/config.py \

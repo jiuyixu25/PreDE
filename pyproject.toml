@@ -5,15 +5,26 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "prede"
 version = "1.0.0"
-description = "Predict Before You Deploy: offline prediction of quantization-induced task degradation for world action models"
+description = "PreDE (Predict Before You Deploy): predicting quantization-induced task degradation of world action models from offline action deviation"
 readme = "README.md"
 license = { text = "Apache-2.0" }
+authors = [
+    { name = "Jiuyi Xu" },
+    { name = "Jinjia Guo" },
+    { name = "Meida Chen" },
+    { name = "Jing Du" },
+    { name = "Yangming Shi" },
+]
+keywords = ["robotics", "world action models", "quantization", "robot learning", "deployment"]
 requires-python = ">=3.9"
-dependencies = ["numpy>=1.21", "scipy>=1.7"]
+dependencies = ["numpy>=1.21"]
 
 [project.optional-dependencies]
-figures = ["matplotlib>=3.5"]
-test = ["pytest>=7"]
+stats = ["scipy>=1.7"]
+test = ["pytest>=7", "scipy>=1.7"]
+
+[project.scripts]
+prede = "prede.cli:main"
 
 [tool.setuptools]
 packages = ["prede"]

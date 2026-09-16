@@ -5,12 +5,12 @@ Franka uses the same latent layout as LIBERO (1 wrist + 1 third-person + proprio
 so we reuse suite="libero" and only swap the dataset stats / T5 embeddings.
 
 Usage (on the GPU machine):
-    .venv/bin/python -m real_franka.deploy_franka \
+    python -m real_franka.deploy_franka \
         --ckpt checkpoints/franka_cup.pt \
         --port 8777
 
 Quantized A/B (the whole point): set the same env vars the quant harness uses, e.g.
-    QUANT_MODE=w8a8 .venv/bin/python -m real_franka.deploy_franka --ckpt ... --quant w8a8
+    QUANT_MODE=w8a8 python -m real_franka.deploy_franka --ckpt ... --quant w8a8
 Everything else about the run stays byte-identical, so bf16-vs-quantized differences
 come only from the weights.
 """

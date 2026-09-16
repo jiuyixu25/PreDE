@@ -1,4 +1,4 @@
-"""Outcome labels (Sec. IV-B of the paper).
+"""Outcome labels (Sec. IV-B, Eqs. 3-5 of the paper).
 
 A configuration is *acceptable* if its observed loss against the matched bf16
 reference is at most ``eps_a``; *degraded* if the loss is at least ``eps_r``

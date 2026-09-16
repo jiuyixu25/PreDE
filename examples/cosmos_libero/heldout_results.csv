@@ -1,0 +1,7 @@
+# The same candidates after closed-loop evaluation on LIBERO-10 (10 trials per task, seed 195).
+# The matched bf16 reference is 97/100; pass it with --reference 97/100.
+name,deviation,successes,episodes
+RTN W4 pc,0.01940,98,100
+HQQ W2 g32,0.04925,92,100
+HQQ W2 g64,0.06955,64,100
+RTN W2 g64,0.17016,0,100

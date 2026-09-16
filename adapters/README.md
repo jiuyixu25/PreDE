@@ -1,12 +1,27 @@
 # Testbed adapters
 
-Research code used to quantize each world action model, run its closed-loop
-evaluation, and measure its offline action deviation. The adapters modify
-upstream repositories that we do not redistribute; each directory states the
-upstream commit and how to apply the changes. These files are released as used
-for the paper, with machine-specific paths replaced by environment variables.
-They were not re-run for this release: the patches were checked to apply to
-the stated commits and every Python file to compile.
+Code to quantize each world action model, evaluate it in closed loop, and
+measure its offline action deviation. Each adapter patches or extends an
+upstream repository, which we do not redistribute. Each directory names the
+upstream commit and explains how to apply the changes.
+
+Every testbed follows the same three steps:
+
+1. **Closed loop, once per policy.** Evaluate the bf16 reference and a few
+   development configurations, and record successes and episodes.
+2. **Offline, for every configuration.** Run the testbed's
+   `measure_deviation.py`, which replays a fixed observation log through the
+   reference and the quantized policy with the same random state. The script
+   prints the mean deviation (`*_L1_RESULT ... mean=`), and Cosmos Policy also
+   writes it to a CSV. With a dump option set (`--dump_npz`, `UVA_DUMP_NPZ`, or
+   `RYNN_DUMP_NPZ`), the action chunks are saved and `prede deviation dump.npz`
+   recomputes the value.
+3. **Decide.** Run `prede calibrate` on the development set, then
+   `prede decide` on new candidates (see the [main README](../README.md)).
+
+The files are the code used for the paper, with machine-specific paths
+replaced by environment variables. For this release, the patches were checked
+to apply to the stated commits and every Python file was checked to compile.
 
 | Testbed | Upstream (commit) | Included |
 |---|---|---|
@@ -20,9 +35,15 @@ The robot client is not included (see `cosmos_policy/README.md`).
 
 ## Quantized layers and kernels
 
-`cosmos_policy/quant/` holds the layer implementations shared by all testbeds;
-the other adapters import them through `PREDE_QUANT_DIR` (default: that
-directory inside this release). Kernels are not redistributed:
+`cosmos_policy/quant/` holds the layer implementations shared by all testbeds.
+The other adapters import them from `PREDE_QUANT_DIR`, so set it to the
+absolute path of `adapters/cosmos_policy/quant` in your PreDE checkout:
+
+```bash
+export PREDE_QUANT_DIR=/path/to/PreDE/adapters/cosmos_policy/quant
+```
+
+Kernels are not redistributed:
 
 | Configuration | Layer | Kernel dependency |
 |---|---|---|

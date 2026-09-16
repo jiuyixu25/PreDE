@@ -1,0 +1,12 @@
+# Cosmos Policy on LIBERO: the six development configurations used in the paper.
+# deviation: adapters/cosmos_policy/quant/measure_deviation.py (fixed 32-frame log, four suites)
+# successes/episodes: closed-loop LIBERO evaluation, four suites x 10 tasks x 50 trials
+#   (2000 episodes per seed; 6000 = three seeds)
+# ref_*: bf16 reference over the same three seeds
+name,deviation,successes,episodes,ref_successes,ref_episodes
+W8A8,0.00233,5887,6000,5903,6000
+W4A8-pg,0.00853,5852,6000,5903,6000
+W4A4,0.01087,5879,6000,5903,6000
+HQQ W3 g64,0.01788,5872,6000,5903,6000
+RTN W3 g128,0.02191,1948,2000,5903,6000
+RTN W3 pc,0.09736,401,2000,5903,6000

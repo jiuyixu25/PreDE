@@ -1,4 +1,4 @@
-"""Offline action deviation (Eq. 1) for Fast-WAM on real LIBERO observations.
+"""Offline action deviation (Eq. 2 of the paper) for Fast-WAM on real LIBERO observations.
 
 1. Drive a LIBERO rollout with the bf16 policy, recording each observation passed to
    _predict_action_chunk, the random state at that moment, and the bf16 action chunk.

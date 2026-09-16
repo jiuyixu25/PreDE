@@ -225,7 +225,7 @@ class WeightOnlyFakeQuantizer:
 
 # --------------------------------------------------------------------------------------
 # Self-test: validates the quant math independently of the model. Run:
-#   .venv/bin/python quant/fakequant.py
+#   python quant/fakequant.py
 # --------------------------------------------------------------------------------------
 def _selftest() -> None:
     torch.manual_seed(0)

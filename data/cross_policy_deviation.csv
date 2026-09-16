@@ -1,5 +1,0 @@
-policy,config,deviation,log,four_suite_loss_pp,note
-Cosmos-2B,HQQ W3 g64,0.017884496185223014,"32 frames, four LIBERO suites",0.52,"loss from Table I counts (5903/6000 vs 5872/6000)"
-Fast-WAM-6B,HQQ W3 g64,0.015363,"14 queries x 32 steps, LIBERO-spatial only",5.40,"loss from Table I; the deviation log covers one suite while the loss aggregates four"
-Fast-WAM-6B,HQQ W4 g64,0.006156,"14 queries x 32 steps, LIBERO-spatial only",0.00,
-Fast-WAM-6B,W4A4,0.007973,"14 queries x 32 steps, LIBERO-spatial only",-0.20,

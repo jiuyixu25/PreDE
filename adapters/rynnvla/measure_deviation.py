@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Offline action deviation (Eq. 1) for RynnVLA-002 7B: mean |action_q - action_bf16| on identical inputs.
+"""Offline action deviation (Eq. 2 of the paper) for RynnVLA-002 7B: mean |action_q - action_bf16| on identical inputs.
 
 Pass 1 (capture): closed-loop bf16 rollout of the first episode of the first N libero_spatial
 tasks, mirroring the evaluation loop of eval_solver_libero_quant.py. The policy boundary
