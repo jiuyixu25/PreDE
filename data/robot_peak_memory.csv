@@ -1,0 +1,10 @@
+config,peak_allocated_gb
+W2 (RTN g128),5.191
+W2 (RTN g64),5.191
+W2 (RTN pc),5.191
+W3 (HQQ g64),2.696
+W4A4,2.929
+W4A8 (QServe),2.735
+W4A8-pg,2.759
+W8A8,3.553
+bf16,5.191

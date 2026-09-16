@@ -1,0 +1,164 @@
+diff --git a/experiments/libero/eval_libero_single.py b/experiments/libero/eval_libero_single.py
+index af558a4..e3e5106 100644
+--- a/experiments/libero/eval_libero_single.py
++++ b/experiments/libero/eval_libero_single.py
+@@ -420,6 +420,14 @@ def _predict_action_chunk(
+ 
+     action = _denormalize_action(action, processor)[0]  # [T, D]
+ 
++    _fnd = float(os.environ.get("FASTWAM_NOISE_DELTA", "0") or 0)  # WKND_NOISE
++    if _fnd > 0:
++        _fsig = _fnd * (np.pi / 2.0) ** 0.5
++        action = action + np.random.normal(0.0, _fsig, size=action.shape).astype(action.dtype)
++        if not getattr(_predict_action_chunk, "_noise_announced", False):
++            print(f"[NOISE] E|noise|={_fnd} sigma={_fsig:.5f} on fastwam_action_chunk", flush=True)
++            _predict_action_chunk._noise_announced = True
++
+     # The dataloader flips the sign of the gripper action to align with other datasets
+     # (0 = close, 1 = open), so flip it back (-1 = open, +1 = close) before executing the action
+     action[..., -1] = action[..., -1] * 2 - 1
+@@ -697,9 +705,121 @@ def eval_single_process(cfg: DictConfig):
+ 
+     model_device = _resolve_eval_device(cfg)
+     model_dtype = _mixed_precision_to_model_dtype(cfg.get("mixed_precision", "bf16"))
+-    model = instantiate(cfg.model, model_dtype=model_dtype, device=model_device)
++    # T5-offload: build on CPU, keep the ~11GB umt5-xxl text encoder on CPU (fp32) and
++    # serve embeddings from a per-prompt cache (prompts are fixed per task, so the CPU
++    # encoder runs ~once per task). Everything else moves to the GPU as before.
++    model = instantiate(cfg.model, model_dtype=model_dtype, device="cpu")
+     _load_model_checkpoint(model, str(cfg.ckpt))
++    _te = model.text_encoder
++    model.text_encoder = None  # FastWAM.to() would drag it to the GPU otherwise
+     model = model.to(model_device).eval()
++    model.device = torch.device(model_device)
++    # FASTWAM-QUANT-HOOK: file-driven W4 weight-only quant of the DiT (model.mot).
++    _fq = os.environ.get("FASTWAM_QUANT", "").strip().lower()
++    if _fq == "w4_hqq":
++        import torch.nn as _nn
++        from hqq.core.quantize import HQQLinear, BaseQuantizeConfig, HQQBackend
++        HQQLinear.set_backend(HQQBackend.PYTORCH)
++        _cfg = BaseQuantizeConfig(nbits=4, group_size=64, quant_zero=False, quant_scale=False, axis=1)
++        _targets = [(n, m) for n, m in model.mot.named_modules() if isinstance(m, _nn.Linear)]
++        _n = 0
++        for _name, _lin in _targets:
++            _parent = model.mot.get_submodule(_name.rsplit(".", 1)[0]) if "." in _name else model.mot
++            _child = _name.rsplit(".", 1)[-1]
++            _hq = HQQLinear(_lin, _cfg, compute_dtype=model_dtype, device=model_device, del_orig=True)
++            setattr(_parent, _child, _hq)
++            _n += 1
++        torch.cuda.empty_cache()
++        if _n == 0:
++            raise RuntimeError("[FASTWAM-QUANT] w4_hqq requested but replaced 0 Linears in model.mot")
++        logging.warning("[FASTWAM-QUANT] replaced %d Linears in model.mot with HQQ-W4 g64", _n)
++    elif _fq == "w4_hqq_w3":  # WKND_W3
++        import torch.nn as _nn
++        from hqq.core.quantize import HQQLinear, BaseQuantizeConfig, HQQBackend
++        HQQLinear.set_backend(HQQBackend.PYTORCH)
++        _cfg = BaseQuantizeConfig(nbits=3, group_size=64, quant_zero=False, quant_scale=False, axis=1)
++        _targets = [(n, m) for n, m in model.mot.named_modules() if isinstance(m, _nn.Linear)]
++        _n = 0
++        for _name, _lin in _targets:
++            _parent = model.mot.get_submodule(_name.rsplit(".", 1)[0]) if "." in _name else model.mot
++            _child = _name.rsplit(".", 1)[-1]
++            _hq = HQQLinear(_lin, _cfg, compute_dtype=model_dtype, device=model_device, del_orig=True)
++            setattr(_parent, _child, _hq)
++            _n += 1
++        torch.cuda.empty_cache()
++        if _n == 0:
++            raise RuntimeError("[FASTWAM-QUANT] w4_hqq_w3 requested but replaced 0 Linears in model.mot")
++    elif _fq == "w4_hqq_w2":  # WKND_W2
++        import torch.nn as _nn
++        from hqq.core.quantize import HQQLinear, BaseQuantizeConfig, HQQBackend
++        HQQLinear.set_backend(HQQBackend.PYTORCH)
++        _cfg = BaseQuantizeConfig(nbits=2, group_size=64, quant_zero=False, quant_scale=False, axis=1)
++        _targets = [(n, m) for n, m in model.mot.named_modules() if isinstance(m, _nn.Linear)]
++        _n = 0
++        for _name, _lin in _targets:
++            _parent = model.mot.get_submodule(_name.rsplit(".", 1)[0]) if "." in _name else model.mot
++            _child = _name.rsplit(".", 1)[-1]
++            _hq = HQQLinear(_lin, _cfg, compute_dtype=model_dtype, device=model_device, del_orig=True)
++            setattr(_parent, _child, _hq)
++            _n += 1
++        torch.cuda.empty_cache()
++        if _n == 0:
++            raise RuntimeError("[FASTWAM-QUANT] w4_hqq_w2 requested but replaced 0 Linears in model.mot")
++        logging.warning("[FASTWAM-QUANT] replaced %d Linears in model.mot with HQQ-W3 g64", _n)
++    elif _fq == "w4a4_svdq":
++        # W4A4 SVDQuant (nunchaku int4 kernel on sm_89) drop-in for the DiT (model.mot).
++        import torch.nn as _nn
++        import sys as _sys
++        _qd = os.environ.get("PREDE_QUANT_DIR", "")  # adapters/cosmos_policy/quant of the PreDE release
++        if _qd and _qd not in _sys.path:
++            _sys.path.insert(0, _qd)
++        from int4a4_svdq_linear import Int4A4SVDQLinear
++        _targets = [(n, m) for n, m in model.mot.named_modules() if isinstance(m, _nn.Linear)]
++        _nq = 0
++        _nskip = 0
++        _skip_reasons = {}
++        for _name, _lin in _targets:
++            _parent = model.mot.get_submodule(_name.rsplit(".", 1)[0]) if "." in _name else model.mot
++            _child = _name.rsplit(".", 1)[-1]
++            try:
++                # non-conforming shapes (K%64!=0 or N%8!=0) raise AssertionError -> keep bf16 Linear
++                _q = Int4A4SVDQLinear(_lin).to(model_device)
++                setattr(_parent, _child, _q)
++                _nq += 1
++            except Exception as _e:
++                _nskip += 1
++                _rk = f"{type(_e).__name__}: {str(_e)[:80]}"
++                _skip_reasons[_rk] = _skip_reasons.get(_rk, 0) + 1
++        torch.cuda.empty_cache()
++        if _nq == 0:
++            raise RuntimeError("[FASTWAM-QUANT] w4a4_svdq requested but quantized 0 Linears in model.mot")
++        logging.warning("[FASTWAM-QUANT] w4a4_svdq: quantized %d, skipped %d of model.mot Linears", _nq, _nskip)
++        for _rk, _rc in _skip_reasons.items():
++            logging.warning("[FASTWAM-QUANT] w4a4_svdq skip-reason (x%d): %s", _rc, _rk)
++    elif _fq and _fq not in ("", "bf16"):
++        raise RuntimeError(f"[FASTWAM-QUANT] unknown FASTWAM_QUANT={_fq!r}")  # constructor stored cpu; obs/prompt routing reads this attr
++    if _te is not None:
++        _te = _te.float().eval()  # fp32 on CPU (bf16 CPU matmul is pathologically slow)
++        _prompt_cache = {}
++
++        def _encode_prompt_cpu(prompt):
++            key = tuple(prompt) if isinstance(prompt, (list, tuple)) else str(prompt)
++            if key not in _prompt_cache:
++                ids, mask = model.tokenizer(prompt, return_mask=True, add_special_tokens=True)
++                ids = ids.cpu()
++                mask = mask.cpu().to(dtype=torch.bool)
++                with torch.no_grad():
++                    emb = _te(ids, mask)
++                seq_lens = mask.gt(0).sum(dim=1).long()
++                for _i, _v in enumerate(seq_lens):
++                    emb[_i, _v:] = 0
++                _prompt_cache[key] = (
++                    emb.to(device=model_device, dtype=model_dtype),
++                    torch.ones_like(mask, dtype=torch.bool, device=model_device),
++                )
++            return _prompt_cache[key]
++
++        model.encode_prompt = _encode_prompt_cpu
+ 
+     dataset_stats_path = _resolve_dataset_stats_path(cfg)
+     dataset_stats = load_dataset_stats_from_json(str(dataset_stats_path))
+diff --git a/experiments/libero/run_libero_parallel_test.sh b/experiments/libero/run_libero_parallel_test.sh
+index 2164ffe..95f09ed 100644
+--- a/experiments/libero/run_libero_parallel_test.sh
++++ b/experiments/libero/run_libero_parallel_test.sh
+@@ -337,7 +337,7 @@ run_libero_eval() {
+         tmux send-keys -t $SESSION_NAME:$pane_info "clear" C-m 2>/dev/null
+         tmux send-keys -t $SESSION_NAME:$pane_info "source ~/.bashrc && cd $ROOT_DIR && export EXP_NAME=$EXP_NAME && \
+             STATUS_FILE='$status_file' LOG_FILE='$log_file' RESULT_FILE='$result_file' && \
+-            CUDA_VISIBLE_DEVICES=$gpu_id python experiments/libero/eval_libero_single.py \
++            MUJOCO_GL=egl PYOPENGL_PLATFORM=egl __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/10_nvidia.json FASTWAM_NOISE_DELTA=$(cat $ROOT_DIR/.fastwam_noise 2>/dev/null || echo 0) FASTWAM_QUANT=$(cat $ROOT_DIR/.fastwam_quant 2>/dev/null) PREDE_QUANT_DIR=${PREDE_QUANT_DIR:-} CUDA_VISIBLE_DEVICES=$gpu_id ${FASTWAM_PYTHON:-python} experiments/libero/eval_libero_single.py \
+             task=$CONFIG ckpt=$CKPT \
+             EVALUATION.task_suite_name=$suite EVALUATION.task_id=$task_id gpu_id=$gpu_id \
+             EVALUATION.num_trials=$NUM_TRIALS EVALUATION.output_dir=$OUTPUT_DIR $EXTRA_ARGS > \"\$LOG_FILE\" 2>&1; \
+@@ -625,7 +625,7 @@ run_libero_eval() {
+     echo "All tasks completed successfully!"
+     # Run the result summarization script
+     echo "Generating evaluation report..."
+-    python experiments/libero/summarize_results.py --output_dir="$OUTPUT_DIR"
++    ${FASTWAM_PYTHON:-python} experiments/libero/summarize_results.py --output_dir="$OUTPUT_DIR"
+ }
+ 
+ 

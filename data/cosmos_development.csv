@@ -1,0 +1,7 @@
+config,quantizer,weight_bits,act_bits,group,deviation,successes,episodes,ref_successes,ref_episodes,protocol
+W8A8,ViDiT-Q INT8,8,8,,0.0023259548567920777,5887,6000,5903,6000,"LIBERO four suites, 50 trials/task; labels against the three-seed bf16 row of Table I"
+W4A8-pg,QServe-style per-group,4,8,128,0.008525418031183606,5852,6000,5903,6000,"LIBERO four suites, 50 trials/task; labels against the three-seed bf16 row of Table I"
+W4A4,SVDQuant-style NVFP4,4,4,,0.010873135272876812,5879,6000,5903,6000,"LIBERO four suites, 50 trials/task; labels against the three-seed bf16 row of Table I"
+HQQ W3 g64,HQQ,3,16,64,0.017884496185223014,5872,6000,5903,6000,"LIBERO four suites, 50 trials/task; labels against the three-seed bf16 row of Table I"
+RTN W3 g128,RTN,3,16,128,0.02191361134041962,1948,2000,5903,6000,"LIBERO four suites, 50 trials/task; labels against the three-seed bf16 row of Table I"
+RTN W3 pc,RTN,3,16,pc,0.09736444770424893,401,2000,5903,6000,"LIBERO four suites, 50 trials/task; labels against the three-seed bf16 row of Table I"

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prede"
+version = "1.0.0"
+description = "Predict Before You Deploy: offline prediction of quantization-induced task degradation for world action models"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.21", "scipy>=1.7"]
+
+[project.optional-dependencies]
+figures = ["matplotlib>=3.5"]
+test = ["pytest>=7"]
+
+[tool.setuptools]
+packages = ["prede"]

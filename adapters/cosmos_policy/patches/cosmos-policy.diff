@@ -1,0 +1,382 @@
+diff --git a/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py b/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py
+index ba4f98e..c341678 100644
+--- a/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py
++++ b/cosmos_policy/config/experiment/cosmos_policy_experiment_configs.py
+@@ -462,6 +462,327 @@ cosmos_predict2_2b_480p_aloha_185_demos_4_tasks_mixture_foldshirt15_candiesinbow
+ )
+ 
+ 
++# *** Franka Franka real-robot fine-tune (ICRA 2027 quantization A/B) ***
++# 60 scripted pick-and-place demos (paper cup -> plate), 2 cams (ext + wrist), 7D absolute
++# cartesian actions. Same latent topology as LIBERO (state_t=9), so we inherit its config
++# and only swap the dataset + shrink the schedule for the small dataset.
++franka_cup_60demos_dataset = L(LIBERODataset)(
++    data_dir=os.path.join(BASE_DATASETS_DIR, "Franka-Cup"),
++    t5_text_embeddings_path=os.path.join(BASE_DATASETS_DIR, "Franka-Cup", "t5_embeddings.pkl"),
++    chunk_size=16,
++    use_image_aug=True,
++    use_stronger_image_aug=True,
++    use_wrist_images=True,
++    use_proprio=True,
++    normalize_proprio=True,
++    normalize_actions=True,
++    num_duplicates_per_image=4,  # WAN 2.1 tokenizer: 4 images per latent frame
++    rollout_data_dir="",  # demos only; no rollout data
++    demonstration_sampling_prob=1.0,
++    return_value_function_returns=True,  # demos get terminal_reward=1.0 MC returns
++    gamma=0.99,
++)
++cosmos_predict2_2b_480p_franka_cup_60demos = LazyDict(
++    dict(
++        defaults=[
++            "/experiment/cosmos_predict2_2b_480p_libero",
++            "_self_",
++        ],
++        scheduler=dict(
++            # 60 demos (~1/3 of ALOHA's 185, which decayed at 20K): decay LR for 10K steps,
++            # then 5x lower constant, following the ALOHA small-dataset recipe.
++            cycle_lengths=[10000, 100000000000000],
++            warm_up_steps=[1000, 0],
++            f_start=[1e-6, 0.06],
++            f_max=[1.0, 0.06],
++            f_min=[0.3, 0.06],
++        ),
++        checkpoint=dict(
++            # Warm start from the released LIBERO *policy* checkpoint (identical topology:
++            # state_t=9, 7D actions, 2 cams, chunk16) instead of the raw video base —
++            # the action/proprio/value latent machinery is already trained, so this only
++            # needs visual-domain + action-semantics (delta->absolute) adaptation.
++            load_path=get_checkpoint_path("hf://nvidia/Cosmos-Policy-LIBERO-Predict2-2B/Cosmos-Policy-LIBERO-Predict2-2B.pt"),
++            load_training_state=False,
++            strict_resume=False,
++        ),
++        dataloader_train=L(DataLoader)(
++            num_workers=8,
++            persistent_workers=True,
++            pin_memory=True,
++            dataset=franka_cup_60demos_dataset,
++            sampler=L(DistributedSampler)(
++                dataset=franka_cup_60demos_dataset,
++                num_replicas=L(parallel_state.get_data_parallel_world_size)(),
++                rank=L(parallel_state.get_data_parallel_rank)(),
++                shuffle=True,
++                seed=0,
++            ),
++            batch_size=8,  # A40 46GB (vs 80GB@25-30); raise/lower after smoke test
++            drop_last=True,
++        ),
++        job=dict(
++            group="cosmos_v2_finetune",
++            name="cosmos_predict2_2b_480p_franka_cup_60demos",
++        ),
++    )
++)
++# Inference version (lower sigma range for few-step action denoising, mirroring LIBERO)
++cosmos_predict2_2b_480p_franka_cup_60demos__inference_only = LazyDict(
++    dict(
++        defaults=[
++            "/experiment/cosmos_predict2_2b_480p_franka_cup_60demos",
++            "_self_",
++        ],
++        model=L(CosmosPolicyVideo2WorldModel)(
++            config=dict(
++                sde=L(HybridEDMSDE)(
++                    sigma_max=80,
++                    sigma_min=4,
++                )
++            )
++        ),
++        job=dict(
++            group="cosmos_v2_inference",
++            name="cosmos_predict2_2b_480p_franka_cup_60demos__inference_only",
++        ),
++    )
++)
++
++
++# Proprio-noise-augmented continuation (real-robot finding: the policy learned to read the cup
++# spot from sub-cm proprio regularities of the scripted demos and hedges on images alone).
++# xy: sigma 0.2 normalized (~4 cm), z 0.1; orientation dims: sigma 1.0 (near-constant in the task ->
++# effectively masked); gripper: 0.1. Warm-started from the iter_3000 checkpoint.
++franka_cup_60demos_pnoise_dataset = L(LIBERODataset)(
++    data_dir=os.path.join(BASE_DATASETS_DIR, "Franka-Cup"),
++    t5_text_embeddings_path=os.path.join(BASE_DATASETS_DIR, "Franka-Cup", "t5_embeddings.pkl"),
++    chunk_size=16,
++    use_image_aug=True,
++    use_stronger_image_aug=True,
++    use_wrist_images=True,
++    use_proprio=True,
++    normalize_proprio=True,
++    normalize_actions=True,
++    num_duplicates_per_image=4,
++    rollout_data_dir="",
++    demonstration_sampling_prob=1.0,
++    return_value_function_returns=True,
++    gamma=0.99,
++    proprio_noise_std=[0.2, 0.2, 0.1, 1.0, 1.0, 1.0, 0.1],
++)
++cosmos_predict2_2b_480p_franka_cup_60demos_pnoise = LazyDict(
++    dict(
++        defaults=[
++            "/experiment/cosmos_predict2_2b_480p_franka_cup_60demos",
++            "_self_",
++        ],
++        scheduler=dict(
++            cycle_lengths=[3000, 100000000000000],
++            warm_up_steps=[200, 0],
++            f_start=[1e-6, 0.06],
++            f_max=[0.5, 0.06],  # half the base LR: continuation, not a fresh adaptation
++            f_min=[0.3, 0.06],
++        ),
++        checkpoint=dict(
++            # NOTE: the DCP checkpointer ignores load_path values ending in ".pt" (dcp.py: `not
++            # load_path.endswith(".pt")` -> "Training from scratch"). Must be a DCP iteration dir.
++            load_path=os.environ.get(
++                "FRANKA_WARM_START",
++                "runs/cosmos_policy/cosmos_v2_finetune/cosmos_predict2_2b_480p_franka_cup_60demos/checkpoints/iter_000004000",
++            ),
++            load_training_state=False,
++            strict_resume=False,
++        ),
++        dataloader_train=L(DataLoader)(
++            num_workers=8,
++            persistent_workers=True,
++            pin_memory=True,
++            dataset=franka_cup_60demos_pnoise_dataset,
++            sampler=L(DistributedSampler)(
++                dataset=franka_cup_60demos_pnoise_dataset,
++                num_replicas=L(parallel_state.get_data_parallel_world_size)(),
++                rank=L(parallel_state.get_data_parallel_rank)(),
++                shuffle=True,
++                seed=0,
++            ),
++            batch_size=8,
++            drop_last=True,
++        ),
++        job=dict(
++            group="cosmos_v2_finetune",
++            name="cosmos_predict2_2b_480p_franka_cup_60demos_pnoise",
++        ),
++    )
++)
++cosmos_predict2_2b_480p_franka_cup_60demos_pnoise__inference_only = LazyDict(
++    dict(
++        defaults=[
++            "/experiment/cosmos_predict2_2b_480p_franka_cup_60demos_pnoise",
++            "_self_",
++        ],
++        model=L(CosmosPolicyVideo2WorldModel)(
++            config=dict(
++                sde=L(HybridEDMSDE)(
++                    sigma_max=80,
++                    sigma_min=4,
++                )
++            )
++        ),
++        job=dict(
++            group="cosmos_v2_inference",
++            name="cosmos_predict2_2b_480p_franka_cup_60demos_pnoise__inference_only",
++        ),
++    )
++)
++
++# Two-task real-robot model: cup->plate (T1, 60 demos) + 3-cube color selection (T2, ~90 demos),
++# proprio-noise recipe, warm-started from the single-task pnoise checkpoint. Instructions come from
++# the h5 filenames; the T5 pkl must be regenerated for the new data dir.
++franka_2task_pnoise_dataset = L(LIBERODataset)(
++    data_dir=os.path.join(BASE_DATASETS_DIR, "Franka-2Task"),
++    t5_text_embeddings_path=os.path.join(BASE_DATASETS_DIR, "Franka-2Task", "t5_embeddings.pkl"),
++    chunk_size=16,
++    use_image_aug=True,
++    use_stronger_image_aug=True,
++    use_wrist_images=True,
++    use_proprio=True,
++    normalize_proprio=True,
++    normalize_actions=True,
++    num_duplicates_per_image=4,
++    rollout_data_dir="",
++    demonstration_sampling_prob=1.0,
++    return_value_function_returns=True,
++    gamma=0.99,
++    proprio_noise_std=[0.2, 0.2, 0.1, 1.0, 1.0, 1.0, 0.1],
++)
++cosmos_predict2_2b_480p_franka_2task_pnoise = LazyDict(
++    dict(
++        defaults=[
++            "/experiment/cosmos_predict2_2b_480p_franka_cup_60demos_pnoise",
++            "_self_",
++        ],
++        scheduler=dict(
++            cycle_lengths=[4000, 100000000000000],
++            warm_up_steps=[200, 0],
++            f_start=[1e-6, 0.06],
++            f_max=[0.5, 0.06],
++            f_min=[0.3, 0.06],
++        ),
++        checkpoint=dict(
++            load_path=os.environ.get(
++                "FRANKA_WARM_START",
++                "runs/cosmos_policy/cosmos_v2_finetune/cosmos_predict2_2b_480p_franka_cup_60demos_pnoise/checkpoints/iter_000003000",
++            ),
++            load_training_state=False,
++            strict_resume=False,
++        ),
++        dataloader_train=L(DataLoader)(
++            num_workers=8,
++            persistent_workers=True,
++            pin_memory=True,
++            dataset=franka_2task_pnoise_dataset,
++            sampler=L(DistributedSampler)(
++                dataset=franka_2task_pnoise_dataset,
++                num_replicas=L(parallel_state.get_data_parallel_world_size)(),
++                rank=L(parallel_state.get_data_parallel_rank)(),
++                shuffle=True,
++                seed=0,
++            ),
++            batch_size=8,
++            drop_last=True,
++        ),
++        job=dict(
++            group="cosmos_v2_finetune",
++            name="cosmos_predict2_2b_480p_franka_2task_pnoise",
++        ),
++    )
++)
++cosmos_predict2_2b_480p_franka_2task_pnoise__inference_only = LazyDict(
++    dict(
++        defaults=[
++            "/experiment/cosmos_predict2_2b_480p_franka_2task_pnoise",
++            "_self_",
++        ],
++        model=L(CosmosPolicyVideo2WorldModel)(
++            config=dict(
++                sde=L(HybridEDMSDE)(
++                    sigma_max=80,
++                    sigma_min=4,
++                )
++            )
++        ),
++        job=dict(
++            group="cosmos_v2_inference",
++            name="cosmos_predict2_2b_480p_franka_2task_pnoise__inference_only",
++        ),
++    )
++)
++
++# Cubes-only variant (T2 alone) for the single-task vs multi-task comparison; same recipe/warm start.
++franka_cubes_pnoise_dataset = L(LIBERODataset)(
++    data_dir=os.path.join(BASE_DATASETS_DIR, "Franka-Cubes"),
++    t5_text_embeddings_path=os.path.join(BASE_DATASETS_DIR, "Franka-Cubes", "t5_embeddings.pkl"),
++    chunk_size=16, use_image_aug=True, use_stronger_image_aug=True, use_wrist_images=True, use_proprio=True,
++    normalize_proprio=True, normalize_actions=True, num_duplicates_per_image=4, rollout_data_dir="",
++    demonstration_sampling_prob=1.0, return_value_function_returns=True, gamma=0.99,
++    proprio_noise_std=[0.2, 0.2, 0.1, 1.0, 1.0, 1.0, 0.1],
++)
++cosmos_predict2_2b_480p_franka_cubes_pnoise = LazyDict(
++    dict(
++        defaults=["/experiment/cosmos_predict2_2b_480p_franka_2task_pnoise", "_self_"],
++        dataloader_train=L(DataLoader)(
++            num_workers=8, persistent_workers=True, pin_memory=True, dataset=franka_cubes_pnoise_dataset,
++            sampler=L(DistributedSampler)(dataset=franka_cubes_pnoise_dataset,
++                num_replicas=L(parallel_state.get_data_parallel_world_size)(), rank=L(parallel_state.get_data_parallel_rank)(),
++                shuffle=True, seed=0),
++            batch_size=8, drop_last=True,
++        ),
++        job=dict(group="cosmos_v2_finetune", name="cosmos_predict2_2b_480p_franka_cubes_pnoise"),
++    )
++)
++cosmos_predict2_2b_480p_franka_cubes_pnoise__inference_only = LazyDict(
++    dict(
++        defaults=["/experiment/cosmos_predict2_2b_480p_franka_cubes_pnoise", "_self_"],
++        model=L(CosmosPolicyVideo2WorldModel)(config=dict(sde=L(HybridEDMSDE)(sigma_max=80, sigma_min=4))),
++        job=dict(group="cosmos_v2_inference", name="cosmos_predict2_2b_480p_franka_cubes_pnoise__inference_only"),
++    )
++)
++
++
++# Cubes re-collected after the external camera moved (2026-09-11). The image->world mapping differs
++# from Franka-Cubes by ~4 cm, so the two sets must NOT be mixed: train on this one alone,
++# warm-started from the 180-demo model (which already knows the task and the colour words).
++franka_cubesB_pnoise_dataset = L(LIBERODataset)(
++    data_dir=os.path.join(BASE_DATASETS_DIR, "Franka-CubesB"),
++    t5_text_embeddings_path=os.path.join(BASE_DATASETS_DIR, "Franka-CubesB", "t5_embeddings.pkl"),
++    chunk_size=16, use_image_aug=True, use_stronger_image_aug=True, use_wrist_images=True, use_proprio=True,
++    normalize_proprio=True, normalize_actions=True, num_duplicates_per_image=4, rollout_data_dir="",
++    demonstration_sampling_prob=1.0, return_value_function_returns=True, gamma=0.99,
++    proprio_noise_std=[0.2, 0.2, 0.1, 1.0, 1.0, 1.0, 0.1],
++)
++cosmos_predict2_2b_480p_franka_cubesB_pnoise = LazyDict(
++    dict(
++        defaults=["/experiment/cosmos_predict2_2b_480p_franka_cubes_pnoise", "_self_"],
++        dataloader_train=L(DataLoader)(
++            num_workers=8, persistent_workers=True, pin_memory=True, dataset=franka_cubesB_pnoise_dataset,
++            sampler=L(DistributedSampler)(dataset=franka_cubesB_pnoise_dataset,
++                num_replicas=L(parallel_state.get_data_parallel_world_size)(), rank=L(parallel_state.get_data_parallel_rank)(),
++                shuffle=True, seed=0),
++            batch_size=8, drop_last=True,
++        ),
++        job=dict(group="cosmos_v2_finetune", name="cosmos_predict2_2b_480p_franka_cubesB_pnoise"),
++    )
++)
++cosmos_predict2_2b_480p_franka_cubesB_pnoise__inference_only = LazyDict(
++    dict(
++        defaults=["/experiment/cosmos_predict2_2b_480p_franka_cubesB_pnoise", "_self_"],
++        model=L(CosmosPolicyVideo2WorldModel)(config=dict(sde=L(HybridEDMSDE)(sigma_max=80, sigma_min=4))),
++        job=dict(group="cosmos_v2_inference", name="cosmos_predict2_2b_480p_franka_cubesB_pnoise__inference_only"),
++    )
++)
++
++
+ def register_configs():
+     cs = ConfigStore.instance()
+     # Register the experiments
+@@ -477,6 +798,17 @@ def register_configs():
+         cosmos_predict2_2b_480p_aloha_185_demos_4_tasks_mixture_foldshirt15_candiesinbowl45_candyinbag45_eggplantchickenonplate80__inference_only,
+         cosmos_predict2_2b_480p_aloha_185_demos_4_tasks_mixture_foldshirt15_candiesinbowl45_candyinbag45_eggplantchickenonplate80__resumeFrom50K_648_rollouts_Vsprime_value_func,  # ALOHA planning model
+         cosmos_predict2_2b_480p_aloha_185_demos_4_tasks_mixture_foldshirt15_candiesinbowl45_candyinbag45_eggplantchickenonplate80__resumeFrom50K_648_rollouts_Vsprime_value_func__inference_only,
++        # Franka Franka real robot (ICRA 2027)
++        cosmos_predict2_2b_480p_franka_cup_60demos,
++        cosmos_predict2_2b_480p_franka_cup_60demos__inference_only,
++        cosmos_predict2_2b_480p_franka_cup_60demos_pnoise,
++        cosmos_predict2_2b_480p_franka_cup_60demos_pnoise__inference_only,
++        cosmos_predict2_2b_480p_franka_2task_pnoise,
++        cosmos_predict2_2b_480p_franka_2task_pnoise__inference_only,
++        cosmos_predict2_2b_480p_franka_cubes_pnoise,
++        cosmos_predict2_2b_480p_franka_cubesB_pnoise,
++        cosmos_predict2_2b_480p_franka_cubes_pnoise__inference_only,
++        cosmos_predict2_2b_480p_franka_cubesB_pnoise__inference_only,
+     ]:
+         experiment_name = _item["job"]["name"]
+         log.info(f"Registering experiment: {experiment_name}")
+diff --git a/cosmos_policy/datasets/libero_dataset.py b/cosmos_policy/datasets/libero_dataset.py
+index 200aecf..a4bcab3 100644
+--- a/cosmos_policy/datasets/libero_dataset.py
++++ b/cosmos_policy/datasets/libero_dataset.py
+@@ -78,6 +78,7 @@ class LIBERODataset(Dataset):
+         treat_success_rollouts_as_demos: bool = False,
+         return_value_function_returns: bool = True,
+         gamma: float = 0.99,
++        proprio_noise_std=None,
+     ):
+         """
+         Initialize LIBERO dataset for training.
+@@ -123,6 +124,10 @@ class LIBERODataset(Dataset):
+         self.treat_success_rollouts_as_demos = treat_success_rollouts_as_demos
+         self.return_value_function_returns = return_value_function_returns
+         self.gamma = gamma
++        # Per-dim Gaussian noise (in normalized units) added to the *input* proprio only.
++        # Breaks the shortcut where the policy identifies the target from sub-cm proprio
++        # regularities in scripted demos instead of from the images.
++        self.proprio_noise_std = None if proprio_noise_std is None else np.asarray(proprio_noise_std, dtype=np.float32)
+ 
+         assert self.use_wrist_images or self.use_third_person_images, (
+             "Must use at least one of wrist images or third-person images!"
+@@ -591,6 +596,8 @@ class LIBERODataset(Dataset):
+         # Add proprio state if using proprio
+         if self.use_proprio:
+             proprio = episode_data["proprio"][relative_step_idx]
++            if self.proprio_noise_std is not None:
++                proprio = proprio + np.random.normal(0.0, 1.0, size=proprio.shape).astype(np.float32) * self.proprio_noise_std
+             image = decompressed_images[relative_step_idx]
+             # Proprio values will be injected into latent diffusion sequence later
+             # For now just add blank image

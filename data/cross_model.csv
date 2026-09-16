@@ -1,0 +1,46 @@
+model,benchmark,config,value_pct,successes,episodes,metric,seeds,in_table_summary,note
+Cosmos-2B,LIBERO (four suites),bf16,98.38,5903,6000,success,"195,196,197",reference,
+Cosmos-2B,LIBERO (four suites),W8A8,98.12,5887,6000,success,"195,196,197",yes,
+Cosmos-2B,LIBERO (four suites),W4A4,97.98,5879,6000,success,"195,196,197",yes,
+Cosmos-2B,LIBERO (four suites),W4,98.20,5892,6000,success,"195,196,197",yes,HQQ g64
+Cosmos-2B,LIBERO (four suites),W3,97.87,5872,6000,success,"195,196,197",yes,HQQ g64
+Cosmos-2B,RoboCasa-24,bf16,67.03,2413,3600,success,"195,196,197",reference,
+Cosmos-2B,RoboCasa-24,W8A8,66.42,797,1200,success,195,yes,
+Cosmos-2B,RoboCasa-24,W4A4,65.58,2361,3600,success,"195,196,197",yes,
+Cosmos-2B,RoboCasa-24,W4,65.58,787,1200,success,195,yes,HQQ g64
+Cosmos-2B,RoboCasa-24,W3,61.61,2218,3600,success,"195,196,197",yes,HQQ g64
+UVA-0.5B,LIBERO-10,bf16,89.60,448,500,success,,reference,
+UVA-0.5B,LIBERO-10,W8A8,91.20,456,500,success,,yes,
+UVA-0.5B,LIBERO-10,W4A4,89.20,446,500,success,,yes,
+UVA-0.5B,LIBERO-10,W4,88.40,442,500,success,,yes,HQQ g64
+UVA-0.5B,LIBERO-10,W3,78.60,393,500,success,,yes,HQQ g64
+UVA-0.5B,PushT,bf16,97.47,,50,score,,reference,mean target-coverage score over 5 official batches
+UVA-0.5B,PushT,W8A8,99.61,,50,score,,yes,
+UVA-0.5B,PushT,W4A4,95.79,,50,score,,yes,
+UVA-0.5B,PushT,W4,96.02,,50,score,,yes,HQQ g64
+UVA-0.5B,PushT,W3,96.79,,50,score,,yes,HQQ g64
+UVA-0.5B,PushT-M,bf16,82.71,,50,score,,reference,
+UVA-0.5B,PushT-M,W8A8,75.07,,50,score,,yes,
+UVA-0.5B,PushT-M,W4A4,78.66,,50,score,,yes,
+UVA-0.5B,PushT-M,W4,81.77,,50,score,,yes,HQQ g64
+UVA-0.5B,PushT-M,W3,77.71,,50,score,,yes,HQQ g64
+mimic-2B,LIBERO-spatial,bf16,90.40,904,1000,success,2 seeds,reference,
+mimic-2B,LIBERO-spatial,W8A8,91.40,457,500,success,1 seed,yes,
+mimic-2B,LIBERO-spatial,W4A4,88.30,883,1000,success,2 seeds,yes,
+mimic-2B,LIBERO-spatial,W4,92.60,463,500,success,1 seed,yes,HQQ g64
+mimic-2B,LIBERO-spatial,W3,90.20,451,500,success,1 seed,yes,HQQ g64
+mimic-2B,LIBERO-object,bf16,94.20,942,1000,success,2 seeds,reference,
+mimic-2B,LIBERO-object,W8A8,92.40,462,500,success,1 seed,yes,
+mimic-2B,LIBERO-object,W4A4,89.60,896,1000,success,2 seeds,yes,
+mimic-2B,LIBERO-object,W4,93.80,469,500,success,1 seed,yes,HQQ g64
+mimic-2B,LIBERO-object,W3,95.20,476,500,success,1 seed,yes,HQQ g64
+RynnVLA-7B,LIBERO (four suites),bf16,95.30,1906,2000,success,,reference,
+RynnVLA-7B,LIBERO (four suites),W4,95.05,1901,2000,success,,yes,HQQ g64, weights packed for the tinygemm INT4 kernel
+RynnVLA-7B,LIBERO (four suites),W3,94.75,1895,2000,success,,yes,HQQ g64
+Fast-WAM-6B,LIBERO (four suites),bf16,95.55,1911,2000,success,,reference,
+Fast-WAM-6B,LIBERO (four suites),W4A4,95.75,1915,2000,success,,yes,
+Fast-WAM-6B,LIBERO (four suites),W4,95.55,1911,2000,success,,yes,HQQ g64
+Fast-WAM-6B,LIBERO (four suites),W3,90.15,1803,2000,success,,yes,HQQ g64
+Cosmos-2B,LIBERO (four suites),RTN W3 g128,97.40,1948,2000,success,195,no (additional development comparison),
+Cosmos-2B,LIBERO (four suites),RTN W3 pc,20.05,401,2000,success,195,no (additional development comparison),
+Cosmos-2B,LIBERO (four suites),bf16 (seed 195 only),98.60,1972,2000,success,195,reference for single-seed rows (not used in Table I),

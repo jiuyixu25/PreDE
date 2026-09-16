@@ -1,0 +1,3 @@
+config,seed,successes,episodes
+bf16,195,97,100
+bf16,196,99,100

@@ -1,0 +1,5 @@
+config,quantizer,weight_bits,act_bits,group,deviation,successes,episodes,ref_successes,ref_episodes,protocol
+W8A8,ViDiT-Q INT8,8,8,,0.001,456,500,448,500,"LIBERO-10 official protocol, 500 episodes"
+W4,HQQ,4,16,64,0.0033,442,500,448,500,"LIBERO-10 official protocol, 500 episodes"
+W4A4,SVDQuant-style NVFP4,4,4,,0.0049,446,500,448,500,"LIBERO-10 official protocol, 500 episodes"
+W3,HQQ,3,16,64,0.00925,393,500,448,500,"LIBERO-10 official protocol, 500 episodes"

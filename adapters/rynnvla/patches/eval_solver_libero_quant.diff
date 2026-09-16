@@ -1,0 +1,52 @@
+--- rynnvla-002/eval_solver_libero_continous_w_state.py
++++ rynnvla-002/eval_solver_libero_quant.py
+@@ -155,6 +155,12 @@
+         DEVICE = torch.device(f"cuda:{self.args.device}")
+         self.model = self.model.to(DEVICE)
+         self.model.eval()
++        if os.environ.get('W4', '0') == '1':
++            from quant_w4_util import quantize_model_w4
++            print('>>> quantizing to W4 (HQQ g64 -> tinygemm int4) ...')
++            quantize_model_w4(self.model, nbits=int(os.environ.get('RYNN_NBITS', '4')))  # WKND_NBITS
++            import torch as _t
++            print(f'>>> W4 VRAM: {_t.cuda.memory_allocated()/2**30:.2f} GiB')
+         item_processor = ItemProcessor(target_size=self.args.resolution, tokenizer=self.args.tokenizer_path)
+         
+         # Initialize LIBERO task suite
+@@ -195,6 +201,8 @@
+         #     raise ValueError("args.half must be an integer between 0 and 5.")
+ 
+         
++        if os.environ.get('SMOKE_TASK_ID') is not None:
++            episode_range = [int(os.environ['SMOKE_TASK_ID'])]
+         for task_id in tqdm.tqdm(episode_range):
+             # Get task
+             task = task_suite.get_task(task_id)
+@@ -209,7 +217,7 @@
+             task_episodes, task_successes = 0, 0
+ 
+             # 使用 tqdm 进行进度条显示
+-            for episode_idx in tqdm.tqdm(range(50)):
++            for episode_idx in tqdm.tqdm(range(int(os.environ.get('SMOKE_TRIALS', 50)))):
+                 print(f"\nTask: {task_description}")
+ 
+                 # Reset environment
+@@ -297,7 +305,17 @@
+                                 actions_ck.append(dis_action[i].cpu().float().detach().numpy())
+                         
+                         dis_action_tmp = actions_ck.pop(0)
+-                        dis_action_unnorm = self.unnorm_action_min_max(dis_action_tmp)
++                        _rnd = float(os.environ.get('RYNN_NOISE_DELTA', '0') or 0)  # WKND_NOISE
++                        if _rnd > 0:
++                            _sig = _rnd * (np.pi / 2.0) ** 0.5
++                            _base = np.asarray(dis_action_tmp)
++                            _exec_act = (_base + np.random.normal(0.0, _sig, size=_base.shape)).astype(_base.dtype)
++                            if not globals().get('_RYNN_NOISE_ANNOUNCED'):
++                                print(f"[NOISE] E|noise|={_rnd} sigma={_sig:.5f} on rynnvla_action_head_output", flush=True)
++                                globals()['_RYNN_NOISE_ANNOUNCED'] = True
++                        else:
++                            _exec_act = dis_action_tmp
++                        dis_action_unnorm = self.unnorm_action_min_max(_exec_act)
+                         print(dis_action_unnorm)
+                                                 
+                         # Normalize gripper action [0,1] -> [-1,+1] because the environment expects the latter

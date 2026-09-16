@@ -1,0 +1,10 @@
+{
+ "labels": {
+  "HQQ W2 g32": "unresolved",
+  "HQQ W2 g64": "degraded"
+ },
+ "acc_old": 0.02191,
+ "rej_old": 0.09736,
+ "acc_new": 0.02191,
+ "rej_new": 0.06955
+}
