@@ -8,7 +8,7 @@
 
 <sup>1</sup>Colorado School of Mines &nbsp;&nbsp; <sup>2</sup>University of Florida &nbsp;&nbsp; <sup>3</sup>University of Southern California, Institute for Creative Technologies
 
-<img src="https://img.shields.io/badge/arXiv-coming%20soon-b31b1b.svg" alt="arXiv: coming soon">
+<a href="https://arxiv.org/abs/2609.19441"><img src="https://img.shields.io/badge/arXiv-2609.19441-b31b1b.svg" alt="arXiv:2609.19441"></a>
 <img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0">
 <img src="https://img.shields.io/badge/python-3.9%2B-3776ab.svg" alt="Python 3.9+">
 
@@ -388,14 +388,15 @@ PreDE/
 
 ## Citation
 
-If you find PreDE useful, please cite:
+The paper is on arXiv at [https://arxiv.org/abs/2609.19441](https://arxiv.org/abs/2609.19441). If you find PreDE useful, please cite:
 
 ```bibtex
 @article{xu2026prede,
   title   = {Predict Before You Deploy: Offline Prediction of Quantization-Induced Task Degradation for World Action Models},
   author  = {Xu, Jiuyi and Guo, Jinjia and Chen, Meida and Du, Jing and Shi, Yangming},
-  journal = {arXiv preprint},
-  year    = {2026}
+  journal = {arXiv preprint arXiv:2609.19441},
+  year    = {2026},
+  url     = {https://arxiv.org/abs/2609.19441}
 }
 ```
 

@@ -23,6 +23,10 @@ dependencies = ["numpy>=1.21"]
 stats = ["scipy>=1.7"]
 test = ["pytest>=7", "scipy>=1.7"]
 
+[project.urls]
+Homepage = "https://github.com/jiuyixu25/PreDE"
+Paper = "https://arxiv.org/abs/2609.19441"
+
 [project.scripts]
 prede = "prede.cli:main"
 
