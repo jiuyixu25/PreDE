@@ -15,6 +15,12 @@
 </div>
 
 <p align="center">
+  <img src="assets/robot_ladder.gif" width="100%" alt="Real-robot rollouts under three quantization configurations">
+</p>
+
+<p align="center"><em>The same Cosmos Policy fine-tunes on a Franka Research 3 under three quantization configurations, 4x speed. Low-deviation configurations (bf16, W4A4) complete the task. The high-deviation W2 configurations never reach the cup, or push the cube aside and close beside it. Counts are successes over all trials of the task.</em></p>
+
+<p align="center">
   <img src="assets/fig1_overview.png" width="100%" alt="Overview of PreDE">
 </p>
 
@@ -253,6 +259,12 @@ the most memory but answers queries more slowly. Choosing a configuration
 should weigh the predicted task outcome together with latency and memory
 constraints.
 
+<p align="center">
+  <img src="assets/wallclock.gif" width="100%" alt="bf16 and W4A4 on the same cup episode in wall-clock time">
+</p>
+
+<p align="center"><em>The same cup episode in wall-clock time, 4x speed. Frame timing is reconstructed from the logged per-query latencies. W4A4 finishes in 42.7 s and bf16 in 51.0 s. Dark segments of the bar are time spent waiting for the policy, light segments are chunk execution.</em></p>
+
 ## Getting started
 
 ### Installation
@@ -383,7 +395,7 @@ PreDE/
 ├── adapters/           per-model quantization, evaluation, and deviation code
 ├── examples/           Cosmos Policy example and a toy quickstart
 ├── tests/              unit tests
-└── assets/             figures
+└── assets/             figures and GIFs
 ```
 
 ## Citation
